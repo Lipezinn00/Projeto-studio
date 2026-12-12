@@ -1,0 +1,21 @@
+{
+  "name": "projeto-studio",
+  "version": "1.0.0",
+  "description": "Studio bybicigo - Cílios e sobrancelhas",
+  "main": "index.html",
+  "scripts": {
+    "dev": "npx serve .",
+    "build": "echo 'Static site - no build step required'"
+  },
+  "keywords": [
+    "studio",
+    "estetica",
+    "cilios",
+    "sobrancelhas"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/analytics": "^1.1.1"
+  }
+}
