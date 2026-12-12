@@ -52,6 +52,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .op button[aria-pressed=true]{background:#000;color:#fff}
 .x{border:0;text-decoration:underline;margin-top:.5rem}
 #enviar:not([href]){opacity:.35}
+.op.sv{grid-template-columns:repeat(auto-fill,minmax(9rem,1fr))}
+.op button:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
+.leg{font-size:.85rem;opacity:.7;margin-bottom:1rem}
+#enviar:not([href]){pointer-events:none}
 </style>
 </head>
 <body>
@@ -96,45 +100,63 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <footer>studio bybicigo<br><a href="https://www.instagram.com/studio_bybicigo" target="_blank" rel="noopener">Instagram: @studio_bybicigo</a></footer>
 <dialog id="agenda" aria-label="Agendar horário">
 <h2>Agendar horário</h2>
-<p>Escolha o dia</p><div class="op" id="dias"></div>
-<p>Escolha o horário</p><div class="op" id="horas"></div>
+<p><b>1.</b> Escolha o serviço</p><div class="op sv" id="servicos-op"></div>
+<p><b>2.</b> Escolha o dia</p><div class="op" id="dias"></div>
+<p><b>3.</b> Escolha o horário</p><div class="op" id="horas"></div>
+<p class="leg">Horários riscados estão indisponíveis.</p>
 <a class="btn" id="enviar" target="_blank" rel="noopener">Confirmar pelo WhatsApp</a><br>
 <button type="button" class="x" id="fechar">Fechar</button>
 </dialog>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-let dia,hora;
-const livres=d=>[9,10,11,12,13,14,15,16,17].filter(h=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),h)>new Date());
-function botao(pai,texto,acao){
+/* Horários ocupados. Exemplos: "2026-12-14":["10:00","11:00"]  ou  "2026-12-15":"todos" */
+const BLOQUEADOS={};
+const HORAS=[9,10,11,12,13,14,15,16,17].map(h=>h+':00');
+const chave=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const livre=(d,h)=>{
+  const b=BLOQUEADOS[chave(d)];
+  if(b==='todos'||(b&&b.includes(h)))return false;
+  return new Date(d.getFullYear(),d.getMonth(),d.getDate(),parseInt(h))>new Date();
+};
+let sv,dia,hora;
+function botao(pai,texto,ok,acao){
   const b=document.createElement('button');
-  b.type='button';b.textContent=texto;b.setAttribute('aria-pressed','false');
+  b.type='button';b.textContent=texto;b.disabled=!ok;b.setAttribute('aria-pressed','false');
   b.onclick=()=>{[...pai.children].forEach(c=>c.setAttribute('aria-pressed',c===b));acao();};
-  pai.append(b);
+  pai.append(b);return b;
 }
 function link(){
-  if(dia&&hora){
+  const a=$('enviar');
+  if(sv&&dia&&hora){
     const direto=window.self===window.top&&/Android|iPhone|iPad/i.test(navigator.userAgent);
-    $('enviar').target=direto?'_self':'_blank';
-    $('enviar').href=(direto?'whatsapp://send?phone=5527999372006&text=':'https://wa.me/5527999372006?text=')+encodeURIComponent(`Olá! Quero agendar um horário para ${dia.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})} às ${hora}.`);
-  }
-  else $('enviar').removeAttribute('href');
+    a.target=direto?'_self':'_blank';
+    const msg=`Olá! Quero agendar ${sv} para ${dia.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})} às ${hora}.`;
+    a.href=(direto?'whatsapp://send?phone=5527999372006&text=':'https://wa.me/5527999372006?text=')+encodeURIComponent(msg);
+  }else a.removeAttribute('href');
+}
+function horarios(){
+  $('horas').textContent='';
+  HORAS.forEach(h=>botao($('horas'),h,livre(dia,h),()=>{hora=h;link();}));
 }
 $('abrir').onclick=e=>{
   e.preventDefault();
-  dia=hora=null;$('dias').textContent='';$('horas').textContent='';link();
+  sv=dia=hora=null;
+  ['servicos-op','dias','horas'].forEach(i=>$(i).textContent='');
+  link();
+  document.querySelectorAll('.s').forEach(r=>{
+    const nome=r.firstElementChild.childNodes[0].textContent.trim();
+    botao($('servicos-op'),nome+' · '+r.querySelector('b').textContent,true,()=>{sv=nome;link();});
+  });
   const d=new Date();d.setHours(0,0,0,0);
-  while($('dias').children.length<10){
-    if(d.getDay()%6&&livres(d).length){
-      const c=new Date(d);
-      botao($('dias'),c.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')+' '+c.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),()=>{
-        dia=c;hora=null;$('horas').textContent='';link();
-        livres(c).forEach(h=>botao($('horas'),h+':00',()=>{hora=h+':00';link();}));
-      });
-    }
-    d.setDate(d.getDate()+1);
+  let primeiro;
+  for(let n=0;$('dias').children.length<10&&n<60;n++,d.setDate(d.getDate()+1)){
+    if(!(d.getDay()%6))continue;
+    const c=new Date(d);
+    const bt=botao($('dias'),c.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')+' '+c.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),HORAS.some(h=>livre(c,h)),()=>{dia=c;hora=null;horarios();link();});
+    if(!primeiro&&!bt.disabled)primeiro=bt;
   }
-  $('dias').firstChild.click();
+  if(primeiro)primeiro.click();
   $('agenda').showModal();
 };
 if(window.self===window.top&&/Android|iPhone|iPad/i.test(navigator.userAgent)){
